@@ -1,13 +1,13 @@
-
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  ImageBackground,
-  ActivityIndicator,
+  ScrollView,
   Alert,
-  Animated
+  Animated,
+  Easing,
+  Linking
 } from "react-native";
 
 import { useRouter } from "expo-router";
@@ -23,6 +23,7 @@ export default function Home() {
   const [weather, setWeather] = useState<any>(null);
   const [currentIconIndex, setCurrentIconIndex] = useState(0);
   const fadeAnim = useState(new Animated.Value(1))[0];
+  const ringAnim = useState(new Animated.Value(0))[0];
 
   // Animated fruit/crop icons for loading
   const loadingIcons = ["🍎", "🍌", "🍊", "🥕", "🌽", "🥔", "🍅", "🥦", "🌾", "🥭"];
@@ -50,6 +51,17 @@ export default function Home() {
       return () => clearInterval(interval);
     }
   }, [loading, fadeAnim]);
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.timing(ringAnim, {
+        toValue: 1,
+        duration: 9000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
+  }, [ringAnim]);
 
   /* ------------------------------
   WEATHER API
@@ -138,6 +150,18 @@ export default function Home() {
   };
 
   /* ------------------------------
+  OPEN SECOND APP
+  --------------------------------*/
+
+  const openFarmerApp = async () => {
+    try {
+      await Linking.openURL("farmerapp://");
+    } catch (error) {
+      Alert.alert("Error", "Farmer app is not installed");
+    }
+  };
+
+  /* ------------------------------
   BACKEND
   --------------------------------*/
 
@@ -183,214 +207,331 @@ export default function Home() {
     setLoading(false);
   };
 
+  const ringRotate = ringAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"]
+  });
+
   /* ------------------------------
   UI
   --------------------------------*/
 
   return (
-
-    <ImageBackground
-      source={{
-        uri: "https://images.unsplash.com/photo-1500382017468-9049fed747ef"
-      }}
-      style={styles.background}
-    >
-
-      <View style={styles.overlay}>
-
-        {/* HEADER */}
-        <View style={styles.header}>
-          <Text style={styles.appName}>🌱 AgriCropCare</Text>
-
-          <View style={styles.languageRow}>
-            {["en", "hi", "mr", "kn"].map((lang) => (
-              <TouchableOpacity
-                key={lang}
-                onPress={() => setLanguage(lang)}
-                style={[
-                  styles.langButton,
-                  language === lang && styles.langActive
-                ]}
-              >
-                <Text style={styles.langText}>
-                  {lang === "en" && "EN"}
-                  {lang === "hi" && "हिं"}
-                  {lang === "mr" && "म"}
-                  {lang === "kn" && "ಕ"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* WEATHER */}
-        <View style={styles.weatherBox}>
-          {weather ? (
-            <>
-              <Text style={styles.weatherTemp}>
-                🌡️ {weather.temp}°C
+    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+      {/* HEADER */}
+      <View style={styles.header}>
+        <Text style={styles.appName}>🌱 AgriCropCare</Text>
+        <View style={styles.languageRow}>
+          {["en", "hi", "mr", "kn"].map((lang) => (
+            <TouchableOpacity
+              key={lang}
+              onPress={() => setLanguage(lang)}
+              style={[
+                styles.langButton,
+                language === lang && styles.langActive
+              ]}
+            >
+              <Text style={styles.langText}>
+                {lang === "en" && "EN"}
+                {lang === "hi" && "हिं"}
+                {lang === "mr" && "म"}
+                {lang === "kn" && "ಕ"}
               </Text>
-              <Text style={styles.weatherText}>
-                {weather.condition}
-              </Text>
-            </>
-          ) : (
-            <Text style={{ color: "#fff" }}>Loading weather...</Text>
-          )}
+            </TouchableOpacity>
+          ))}
         </View>
-
-        {/* SCAN BUTTON */}
-        <View style={styles.centerContainer}>
-          <TouchableOpacity
-            style={styles.scanButton}
-            onPress={pickImage}
-          >
-            <View style={styles.scanButtonInner}>
-              <Text style={styles.scanIcon}>📷</Text>
-              <Text style={styles.scanText}>{t('scan')}</Text>
-            </View>
-          </TouchableOpacity>
-
-          {loading && (
-            <View style={styles.loadingContainer}>
-              <Animated.Text style={[styles.loadingIcon, { opacity: fadeAnim }]}>
-                {loadingIcons[currentIconIndex]}
-              </Animated.Text>
-              <Text style={styles.loadingText}>Analyzing your crop...</Text>
-            </View>
-          )}
-        </View>
-
       </View>
 
-    </ImageBackground>
+      {/* WEATHER */}
+      <View style={styles.weatherCard}>
+        {weather ? (
+          <>
+            <Text style={styles.weatherTemp}>
+              🌡️ {weather.temp}°C
+            </Text>
+            <Text style={styles.weatherCondition}>
+              {weather.condition}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.weatherLoading}>Loading weather...</Text>
+        )}
+      </View>
+
+      {/* WELCOME SECTION */}
+      <View style={styles.welcomeSection}>
+        <Text style={styles.welcomeTitle}>Crop Analysis</Text>
+        <Text style={styles.welcomeDesc}>
+          Scan your crop leaf to detect diseases and get instant remedies
+        </Text>
+      </View>
+
+      {/* SCAN BUTTON */}
+      <TouchableOpacity
+        style={styles.scanButton}
+        onPress={pickImage}
+      >
+        <Text style={styles.scanIcon}>📷</Text>
+        <Text style={styles.scanText}>{t('scan')}</Text>
+      </TouchableOpacity>
+
+      {/* LOADING STATE */}
+      {loading && (
+        <View style={styles.loadingContainer}>
+          <Animated.Text style={[styles.loadingIcon, { opacity: fadeAnim }]}>
+            {loadingIcons[currentIconIndex]}
+          </Animated.Text>
+          <Text style={styles.loadingText}>Analyzing your crop...</Text>
+        </View>
+      )}
+
+      {/* FEATURES SECTION */}
+      <View style={styles.featuresSection}>
+        <Text style={styles.featuresSectionTitle}>Features</Text>
+        <View style={styles.featureCard}>
+          <Text style={styles.featureIcon}>🔍</Text>
+          <View style={styles.featureContent}>
+            <Text style={styles.featureTitle}>Disease Detection</Text>
+            <Text style={styles.featureDesc}>AI-powered leaf analysis</Text>
+          </View>
+        </View>
+        <View style={styles.featureCard}>
+          <Text style={styles.featureIcon}>💊</Text>
+          <View style={styles.featureContent}>
+            <Text style={styles.featureTitle}>Smart Remedies</Text>
+            <Text style={styles.featureDesc}>Organic & chemical solutions</Text>
+          </View>
+        </View>
+        <View style={styles.featureCard}>
+          <Text style={styles.featureIcon}>🌦️</Text>
+          <View style={styles.featureContent}>
+            <Text style={styles.featureTitle}>Weather Updates</Text>
+            <Text style={styles.featureDesc}>Real-time environmental data</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* ENVIRONMENTAL FACTORS BUTTON */}
+      <TouchableOpacity
+        style={styles.envButton}
+        onPress={openFarmerApp}
+      >
+        <Text style={styles.envButtonIcon}>🌿</Text>
+        <Text style={styles.envButtonText}>Environmental Factors</Text>
+      </TouchableOpacity>
+    </ScrollView>
   );
 }
 
-/* ------------------------------
-STYLES
---------------------------------*/
-
 const styles = StyleSheet.create({
-
-  background: {
-    flex: 1
-  },
-
-  overlay: {
+  container: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    paddingTop: 50
+    backgroundColor: "#F5F7FA"
   },
 
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 20,
+    backgroundColor: "#fff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#E8E8E8"
   },
 
   appName: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: "bold",
-    color: "#fff"
+    color: "#2E7D32"
   },
 
   languageRow: {
-    flexDirection: "row"
+    flexDirection: "row",
+    gap: 8
   },
 
   langButton: {
-    marginLeft: 6,
     paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: "#ffffff55"
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: "#F0F0F0",
+    borderWidth: 1,
+    borderColor: "#DDD"
   },
 
   langActive: {
-    backgroundColor: "#2E7D32"
+    backgroundColor: "#2E7D32",
+    borderColor: "#2E7D32"
   },
 
   langText: {
-    fontWeight: "bold",
-    color: "#fff"
+    fontWeight: "600",
+    fontSize: 12,
+    color: "#333"
   },
 
-  weatherBox: {
-    marginTop: 10,
+  weatherCard: {
     marginHorizontal: 20,
-    backgroundColor: "#ffffff33",
-    padding: 10,
+    marginTop: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: "#fff",
     borderRadius: 12,
-    alignSelf: "flex-start"
+    borderLeftWidth: 4,
+    borderLeftColor: "#2E7D32",
+    elevation: 2
   },
 
   weatherTemp: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "bold"
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#111"
   },
 
-  weatherText: {
-    color: "#fff",
-    fontSize: 14
+  weatherCondition: {
+    fontSize: 14,
+    color: "#666",
+    marginTop: 4
   },
 
-  centerContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center"
+  weatherLoading: {
+    fontSize: 14,
+    color: "#999"
   },
 
-  scanButton: {
-    backgroundColor: "transparent",
-    borderRadius: 50, // More rounded
-    paddingVertical: 25,
-    paddingHorizontal: 35,
-    elevation: 15,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    borderWidth: 3,
-    borderColor: "#4CAF50"
+  welcomeSection: {
+    marginHorizontal: 20,
+    marginTop: 28,
+    marginBottom: 24
   },
 
-  scanButtonInner: {
-    alignItems: "center",
-    justifyContent: "center"
-  },
-
-  scanIcon: {
-    fontSize: 48,
+  welcomeTitle: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#111",
     marginBottom: 8
   },
 
+  welcomeDesc: {
+    fontSize: 14,
+    color: "#666",
+    lineHeight: 20
+  },
+
+  scanButton: {
+    marginHorizontal: 20,
+    paddingVertical: 24,
+    backgroundColor: "#2E7D32",
+    borderRadius: 16,
+    alignItems: "center",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8
+  },
+
+  scanIcon: {
+    fontSize: 44,
+    marginBottom: 12
+  },
+
   scanText: {
-    color: "white",
+    color: "#fff",
     fontSize: 18,
-    fontWeight: "bold",
-    textAlign: "center"
+    fontWeight: "bold"
   },
 
   loadingContainer: {
     alignItems: "center",
-    marginTop: 20
+    marginTop: 32,
+    marginBottom: 32
   },
 
   loadingIcon: {
-    fontSize: 60,
-    marginBottom: 10,
+    fontSize: 56,
+    marginBottom: 12,
     textAlign: "center"
   },
 
   loadingText: {
-    color: "#fff",
+    color: "#666",
     fontSize: 16,
     fontWeight: "500",
     textAlign: "center"
+  },
+
+  featuresSection: {
+    marginHorizontal: 20,
+    marginTop: 32,
+    marginBottom: 24
+  },
+
+  featuresSectionTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#111",
+    marginBottom: 16
+  },
+
+  featureCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fff",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginBottom: 12,
+    elevation: 1,
+    borderWidth: 1,
+    borderColor: "#E8E8E8"
+  },
+
+  featureIcon: {
+    fontSize: 32,
+    marginRight: 14
+  },
+
+  featureContent: {
+    flex: 1
+  },
+
+  featureTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#111"
+  },
+
+  featureDesc: {
+    fontSize: 12,
+    color: "#999",
+    marginTop: 2
+  },
+
+  envButton: {
+    marginHorizontal: 20,
+    marginBottom: 40,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    backgroundColor: "#E8F5E9",
+    borderRadius: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#4CAF50"
+  },
+
+  envButtonIcon: {
+    fontSize: 20,
+    marginRight: 10
+  },
+
+  envButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#2E7D32"
   }
-
 });
-
